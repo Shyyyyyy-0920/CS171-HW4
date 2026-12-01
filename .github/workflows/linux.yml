@@ -1,0 +1,53 @@
+name: linux
+
+on:
+  push:
+    branches: ["main", "deploy"]
+  pull_request:
+    branches: ["main"]
+
+env:
+  BUILD_TYPE: Release
+  CACHE_KEY: cmake-build-cache
+
+jobs:
+  Build-and-test-on-Ubuntu:
+    name: Build and test rdr171 on Ubuntu
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Cache CMake Build
+        uses: actions/cache@v3
+        with:
+          path: ${{github.workspace}}/build
+          key: ${{env.CACHE_KEY}}-${{runner.os}}-${{hashFiles('**/CMakeLists.txt', '**/*.cpp', '**/*.h')}}
+          restore-keys: |
+            ${{env.CACHE_KEY}}-${{runner.os}}-
+
+      - name: Configure CMake
+        run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCPM_SOURCE_CACHE=${{github.workspace}}/build/CPM
+
+      - name: Build
+        run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}} -j
+
+      - name: Simple Test
+        working-directory: ${{github.workspace}}/build
+        run: ctest -C ${{env.BUILD_TYPE}} -V
+        env:
+          CTEST_OUTPUT_ON_FAILURE: True
+
+      - name: Complete Test
+        working-directory: ${{github.workspace}}/data
+        run: |
+          ./fetch_assets.sh
+          ./fetch_reference.sh
+          ./validate.sh | tee validate_record.txt
+
+      - uses: actions/upload-artifact@v3
+        with:
+          name: validation-results
+          path: |
+            ${{github.workspace}}/data/output/**/*.exr
+            ${{github.workspace}}/data/validate_record.txt

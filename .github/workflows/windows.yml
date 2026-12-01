@@ -1,0 +1,42 @@
+name: windows
+
+on:
+  push:
+    branches: ["main", "deploy"]
+  pull_request:
+    branches: ["main"]
+
+env:
+  BUILD_TYPE: Release
+  CACHE_KEY: cmake-build-cache
+
+jobs:
+  Build-and-test-simple-on-Windows:
+    name: Build and test simple rdr171 on Windows (${{matrix.os}})
+    runs-on: ${{matrix.os}}
+    strategy:
+      matrix:
+        os: [windows-2019, windows-2022]
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Cache CMake Build
+        uses: actions/cache@v3
+        with:
+          path: ${{github.workspace}}/build
+          key: ${{env.CACHE_KEY}}-${{runner.os}}-${{matrix.os}}-${{hashFiles('**/CMakeLists.txt', '**/*.cpp', '**/*.h')}}
+          restore-keys: |
+            ${{env.CACHE_KEY}}-${{runner.os}}-${{matrix.os}}-
+
+      - name: Configure CMake
+        run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCPM_SOURCE_CACHE=${{github.workspace}}/build/CPM
+
+      - name: Build
+        run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}} -j
+
+      - name: Simple Test
+        working-directory: ${{github.workspace}}/build
+        run: ctest -C ${{env.BUILD_TYPE}} -V
+        env:
+          CTEST_OUTPUT_ON_FAILURE: True
