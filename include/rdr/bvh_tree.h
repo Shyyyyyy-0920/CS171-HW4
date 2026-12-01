@@ -150,44 +150,37 @@ void BVHTree<_>::build() {
 template <typename _>
 typename BVHTree<_>::IndexType BVHTree<_>::build(
     int depth, const IndexType &span_left, const IndexType &span_right) {
+  // 区间实际上是[span_left,span_right)
   if (span_left >= span_right) return INVALID_INDEX;
 
   // early calculate bound
   AABB prebuilt_aabb;
   for (IndexType span_index = span_left; span_index < span_right; ++span_index)
     prebuilt_aabb.unionWith(nodes[span_index].getAABB());
-
-  // TODO(HW3): setup the stop criteria
-  //
-  // You may find the following variables useful:
-  //
-  // @see CUTOFF_DEPTH: The maximum depth you would like to build
-  // @see span_left: The left index of the current span
-  // @see span_right: The right index of the current s
-  //
-  // BEGIN: TEMPLATE CODE
-  bool should_create_leaf = false;
-  // TODO: determine the correct stop criteria and set should_create_leaf.
-  if (should_create_leaf) {
-    InternalNode leaf(span_left, span_right);
-    leaf.is_leaf = true;
-    leaf.aabb    = prebuilt_aabb;
-    internal_nodes.push_back(leaf);
+  if (span_right - span_left == 1 || depth >= CUTOFF_DEPTH) {
+    // create leaf node
+    InternalNode result(span_left, span_right);
+    result.is_leaf = true;
+    result.aabb    = prebuilt_aabb;
+    internal_nodes.push_back(result);
     return internal_nodes.size() - 1;
   }
 
+  // You'll notice that the implementation here is different from the KD-Tree
+  // ones, which re-use the node for both data-storing and organizing the real
+  // tree structure. Here, for simplicity and generality, we use two different
+  // types of nodes to ensure simplicity in interface, i.e. provided node does
+  // not need to be aware of the tree structure.
   InternalNode result(span_left, span_right);
-  int dim         = 0;  // TODO: pick the splitting dimension.
+
+  // const int &dim = depth % 3;
+  const int &dim  = ArgMax(prebuilt_aabb.getExtent());
   IndexType count = span_right - span_left;
   IndexType split = INVALID_INDEX;
-  UNIMPLEMENTED;
-  // END: TEMPLATE CODE
 
   if (hprofile == EHeuristicProfile::EMedianHeuristic) {
 use_median_heuristic:
-
     split = span_left + count / 2;
-
     // Sort the nodes
     // after which, all centroids in [span_left, split) are LT than right
     // clang-format off
@@ -199,14 +192,14 @@ use_median_heuristic:
     // [span_left, split) are less than those in [split, span_right)
     //
     // You may find `std::nth_element` useful here.
-
-    // BEGIN: TEMPLATE CODE
-    UNIMPLEMENTED;
-    // END: TEMPLATE CODE
-
+    auto whichSmaller=[dim](const NodeType&a,const NodeType&b){return a.getAABB().getCenter()[dim]<b.getAABB().getCenter()[dim];};
+    auto first=nodes.begin()+span_left;
+    auto middle=nodes.begin()+split;
+    auto last=nodes.begin()+span_right;
+    std::nth_element(first,middle,last,whichSmaller);
+    // clang-format on
   } else if (hprofile == EHeuristicProfile::ESurfaceAreaHeuristic) {
 use_surface_area_heuristic:
-
     // See
     // https://www.pbr-book.org/3ed-2018/Primitives_and_Intersection_Acceleration/Bounding_Volume_Hierarchies
     // for algorithm details. In general, like *decision tree*, we evaluate our
@@ -216,13 +209,11 @@ use_surface_area_heuristic:
     // distributed random ray passing through B will also pass through A is the
     // ratio of their surface areas"
 
-    // TODO(HW3): Bonus, implement Surface area heuristic here
+    // TODO (BONUS): implement Surface area heuristic here
     //
     // You can then set @see BVHTree::hprofile to ESurfaceAreaHeuristic to
     // enable this feature.
-    // BEGIN: TEMPLATE CODE
     UNIMPLEMENTED;
-    // END: TEMPLATE CODE
   }
 
   // Build the left and right subtree

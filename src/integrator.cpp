@@ -71,14 +71,14 @@ void PathIntegrator::render(ref<Camera> camera, ref<Scene> scene) {
       sampler.setPixelIndex2D(Vec2i(dx, dy));
 
       for (int sample = 0; sample < spp; sample++) {
-        // TODO(HW4): generate #spp rays for each pixel and use Monte Carlo
-        // integration to compute radiance.
-        //
-        // You need to migrate your code from HW3 here.
-        //
-        // BEGIN: TEMPLATE CODE
-        UNIMPLEMENTED;
-        // END: TEMPLATE CODE
+        // TODO(HW3): generate #spp rays for each pixel and use Monte Carlo
+        auto pixel_sample = sampler.getPixelSample();
+        auto ray =
+            camera->generateDifferentialRay(pixel_sample.x, pixel_sample.y);
+        assert(pixel_sample.x >= dx && pixel_sample.x <= dx + 1);
+        assert(pixel_sample.y >= dy && pixel_sample.y <= dy + 1);
+        const Vec3f &L = Li(scene, ray, sampler);
+        camera->getFilm()->commitSample(pixel_sample, L);
       }
     }
   }

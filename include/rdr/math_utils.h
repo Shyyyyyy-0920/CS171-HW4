@@ -364,8 +364,11 @@ RDR_FORCEINLINE Vec3f UniformSampleHemisphere(const Vec2f &u) {
   // >= 0 }
   //
   // BEGIN: TEMPLATE CODE
-  UNIMPLEMENTED;
-  return {0.0F, 0.0F, 1.0F};
+  float theta=std::acos(u.x);
+  float phi=u.y*2*PI;
+  float cosTheta=u.x;
+  float sinTheta=std::sqrt(1-cosTheta*cosTheta);
+  return SphericalDirection(sinTheta, cosTheta, phi);
   // END: TEMPLATE CODE
 }
 
@@ -380,8 +383,10 @@ RDR_FORCEINLINE Vec3f CosineSampleHemisphere(const Vec2f &u) {
   // >= 0 }
   //
   // BEGIN: TEMPLATE CODE
-  UNIMPLEMENTED;
-  return {0.0F, 0.0F, 1.0F};
+  float phi=2*PI*u.y;
+  float sinTheta=std::sqrt(u.x);
+  float cosTheta=std::sqrt(1-sinTheta*sinTheta);
+  return SphericalDirection(sinTheta, cosTheta, phi);
   // END: TEMPLATE CODE
 }
 
@@ -394,8 +399,11 @@ RDR_FORCEINLINE Vec3f UniformSampleSphere(const Vec2f &u) {
   // This is quite similar.
   //
   // BEGIN: TEMPLATE CODE
-  UNIMPLEMENTED;
-  return {0.0F, 0.0F, 1.0F};
+  float phi=2*PI*u.y;
+  float theta=std::acos(1.0f-2.0f*u.x);
+  float sinTheta=std::sin(theta);
+  float cosTheta=std::cos(theta);
+  return SphericalDirection(sinTheta, cosTheta, phi);
   // END: TEMPLATE CODE
 }
 
