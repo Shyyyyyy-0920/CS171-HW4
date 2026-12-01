@@ -80,12 +80,14 @@ Float IdealDiffusion::pdf(SurfaceInteraction &interaction) const {
   // And the incoming direction is stored in interaction.wi
   //
   // BEGIN: TEMPLATE CODE
-  (void)interaction;
-  UNIMPLEMENTED;
-  return 0.0F;
+  const Vec3f normal=obtainOrientedNormal(interaction,twosided);
+  if (Dot(interaction.wi, normal) < 0 || Dot(interaction.wo, normal) < 0)
+    return 0.0f;
+  float cosTheta=Dot(interaction.wi,normal);
+  return cosTheta/PI;
   // END: TEMPLATE CODE
 }
-
+//从交点P用余弦半球采样，抽到wi附近的密度是多少
 Vec3f IdealDiffusion::sample(
     SurfaceInteraction &interaction, Sampler &sampler, Float *out_pdf) const {
   // TODO(HW4): Sample the ideal diffuse BSDF
@@ -98,11 +100,16 @@ Vec3f IdealDiffusion::sample(
   // and return the evaluated BSDF value.
   //
   // BEGIN: TEMPLATE CODE
-  (void)interaction;
-  (void)sampler;
-  if (out_pdf != nullptr) *out_pdf = 0.0F;
-  UNIMPLEMENTED;
-  return Vec3f(0.0F);
+  const Vec3f normal = obtainOrientedNormal(interaction, twosided);
+  Frame frame(normal);
+  auto u=sampler.get2D();
+  auto c=CosineSampleHemisphere(u);
+  const Vec3f wiWorld=frame.LocalToWorld(c);
+  interaction.wi=wiWorld;
+  auto p=pdf(interaction);
+  if (out_pdf != nullptr) *out_pdf=p;
+  auto fr=evaluate(interaction);
+  return fr;
   // END: TEMPLATE CODE
 }
 
