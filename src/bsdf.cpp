@@ -27,6 +27,7 @@
 
 #include "rdr/fresnel.h"
 #include "rdr/interaction.h"
+#include "rdr/math_utils.h"
 
 RDR_NAMESPACE_BEGIN
 
@@ -80,14 +81,14 @@ Float IdealDiffusion::pdf(SurfaceInteraction &interaction) const {
   // And the incoming direction is stored in interaction.wi
   //
   // BEGIN: TEMPLATE CODE
-  const Vec3f normal=obtainOrientedNormal(interaction,twosided);
+  const Vec3f normal = obtainOrientedNormal(interaction, twosided);
   if (Dot(interaction.wi, normal) < 0 || Dot(interaction.wo, normal) < 0)
     return 0.0f;
-  float cosTheta=Dot(interaction.wi,normal);
-  return cosTheta/PI;
+  float cosTheta = Dot(interaction.wi, normal);
+  return cosTheta / PI;
   // END: TEMPLATE CODE
 }
-//从交点P用余弦半球采样，抽到wi附近的密度是多少
+// 从交点P用余弦半球采样，抽到wi附近的密度是多少
 Vec3f IdealDiffusion::sample(
     SurfaceInteraction &interaction, Sampler &sampler, Float *out_pdf) const {
   // TODO(HW4): Sample the ideal diffuse BSDF
@@ -102,13 +103,13 @@ Vec3f IdealDiffusion::sample(
   // BEGIN: TEMPLATE CODE
   const Vec3f normal = obtainOrientedNormal(interaction, twosided);
   Frame frame(normal);
-  auto u=sampler.get2D();
-  auto c=CosineSampleHemisphere(u);
-  const Vec3f wiWorld=frame.LocalToWorld(c);
-  interaction.wi=wiWorld;
-  auto p=pdf(interaction);
-  if (out_pdf != nullptr) *out_pdf=p;
-  auto fr=evaluate(interaction);
+  auto u              = sampler.get2D();
+  auto c              = CosineSampleHemisphere(u);
+  const Vec3f wiWorld = frame.LocalToWorld(c);
+  interaction.wi      = wiWorld;
+  auto p              = pdf(interaction);
+  if (out_pdf != nullptr) *out_pdf = p;
+  auto fr = evaluate(interaction);
   return fr;
   // END: TEMPLATE CODE
 }
@@ -152,11 +153,54 @@ Vec3f Glass::sample(
   // reflected and refracted light, not the probability.
   //
   // BEGIN: TEMPLATE CODE
-  (void)interaction;
-  (void)sampler;
   if (pdf != nullptr) *pdf = 0.0F;
-  UNIMPLEMENTED;
-  return Vec3f(0.0F);
+  auto wo       = interaction.wo;
+  auto nOut     = interaction.normal;
+  auto cosOut   = Dot(wo, nOut);
+  auto sinOut   = std::sqrt(1 - cosOut * cosOut);
+  auto nFace    = nOut;
+  auto etaRatio = eta / 1.0f;
+  if (cosOut > 0) {
+    // 代表wo在外侧，代表射线是从空气来的
+    // 参数顺序是先空气再玻璃,返回反射概率
+    nFace    = nOut;
+    etaRatio = 1.0f / eta;
+  }
+  if (cosOut < 0) {
+    // 代表射线是从玻璃里面来的
+    nFace    = -nOut;
+    etaRatio = eta / 1.0f;
+  }
+  auto F = FresnelDielectric(cosOut, 1.0f, eta);  // 这是反射概率
+  Vec3f wt(0.0f);
+  // wo指回射线来的一侧，nFace朝向那一侧，etaRatio是来的一侧除以要去的一侧，wt表示穿过界面之后的世界方向
+  const bool canRefract = Refract(wo, nFace, etaRatio, wt);
+  if (canRefract) {
+    auto u = sampler.get1D();
+    if (u < F) {
+      // 选择反射
+      // 返回从交点射回原介质的镜面方向
+      interaction.wi = Reflect(wo, nFace);
+      if (pdf != nullptr) *pdf = F;
+      auto cosTheta = std::abs(interaction.cosThetaI());
+      return R * F / cosTheta;
+    } else {
+      // 选择wt
+      interaction.wi = wt;
+      if (pdf != nullptr) *pdf = 1 - F;
+      auto cosTheta = std::abs(interaction.cosThetaI());
+      auto result   = T * (1 - F) / cosTheta;
+      // 这里之所以乘以η的平方，是因为折射以后，立体角通过雅可比推出扩大了η的平方倍
+      if (interaction.isRadiance()) result *= etaRatio * etaRatio;
+      return result;
+    }
+  } else {
+    // 代表发生全反射
+    interaction.wi = Reflect(wo, nFace);
+    if (pdf != nullptr) *pdf = 1.0f;
+    auto cosTheta = std::abs(interaction.cosThetaI());
+    return R * F / cosTheta;
+  }
   // END: TEMPLATE CODE
 }
 
