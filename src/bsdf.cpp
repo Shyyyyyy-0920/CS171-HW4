@@ -157,7 +157,6 @@ Vec3f Glass::sample(
   auto wo       = interaction.wo;
   auto nOut     = interaction.normal;
   auto cosOut   = Dot(wo, nOut);
-  auto sinOut   = std::sqrt(1 - cosOut * cosOut);
   auto nFace    = nOut;
   auto etaRatio = eta / 1.0f;
   if (cosOut > 0) {
@@ -238,8 +237,25 @@ MicrofacetReflection::MicrofacetReflection(const Properties &props)
 Vec3f MicrofacetReflection::evaluate(SurfaceInteraction &interaction) const {
   // TODO(HW4): Bonus, implement Microfacet Reflection evaluation
   // BEGIN: TEMPLATE CODE
-  (void)interaction;
-  UNIMPLEMENTED;
+  Frame frame(interaction.shading.n);
+  const Vec3f wiLocal = frame.WorldToLocal(interaction.wi);
+  const Vec3f woLocal = frame.WorldToLocal(interaction.wo);
+  if (wiLocal.z > 0 && woLocal.z > 0) {
+    // 计算正面反射
+    const Vec3f wh = Normalize(wiLocal + woLocal);
+    // dsit是材质已经创建好的Beckmann分布对象，
+    // 他的alphaxy是来自场景的json，控制微表面法线沿局部两个轴分散的多开
+    // 因此D也就是wh附近的微表面法线密度
+    const float D = dist.D(wh);
+    // 这是微表面的遮蔽系数，
+    const float G = dist.G(woLocal, wiLocal);
+    // 算这块微表面反射了多少入射光
+    const float cosThetaFacet = Dot(wiLocal, wh);
+    // etaI是入射侧的折射率，etaT是金属复折射率的实部，都按RGB三个通过储存,k是金属的消光系数也就是复折射率的虚部
+    const Vec3f F = FresnelConductor(cosThetaFacet, etaI, etaT, k);
+    auto fr       = D * G * F / (4 * wiLocal.z * woLocal.z);
+    return fr * R->evaluate(interaction);
+  }
   return Vec3f(0.0F);
   // END: TEMPLATE CODE
 }
@@ -247,8 +263,17 @@ Vec3f MicrofacetReflection::evaluate(SurfaceInteraction &interaction) const {
 Float MicrofacetReflection::pdf(SurfaceInteraction &interaction) const {
   // TODO(HW4): Bonus, implement Microfacet Reflection PDF computation
   // BEGIN: TEMPLATE CODE
-  (void)interaction;
-  UNIMPLEMENTED;
+  Frame frame(interaction.shading.n);
+  const Vec3f wiLocal = frame.WorldToLocal(interaction.wi);
+  const Vec3f woLocal = frame.WorldToLocal(interaction.wo);
+  if (wiLocal.z > 0 && woLocal.z > 0) {
+    // 固定wo后采样先抽一个微表面法线wh，再用wh把woLocal反射成wiLocal
+    // 计算正面反射
+    const Vec3f wh = Normalize(wiLocal + woLocal);
+    // 这是按照D(wh)*abs(wh.z)算密度
+    const float pdfWh = dist.pdf(woLocal, wh);
+    return pdfWh / (4 * std::abs(Dot(woLocal, wh)));
+  }
   return 0.0F;
   // END: TEMPLATE CODE
 }
@@ -257,10 +282,21 @@ Vec3f MicrofacetReflection::sample(
     SurfaceInteraction &interaction, Sampler &sampler, Float *pdf_in) const {
   // TODO(HW4): Bonus, implement Microfacet Reflection sampling
   // BEGIN: TEMPLATE CODE
-  (void)interaction;
-  (void)sampler;
-  if (pdf_in) *pdf_in = 0.0F;
-  UNIMPLEMENTED;
+  if (pdf_in != nullptr) *pdf_in = 0.0f;
+  Frame frame(interaction.shading.n);
+  const Vec3f woLocal = frame.WorldToLocal(interaction.wo);
+  if (woLocal.z > 0) {
+    const Vec2f u  = sampler.get2D();
+    const Vec3f wh = dist.sampleWh(woLocal, u);
+    // 这是按照D(wh)*abs(wh.z)算密度
+    const Vec3f wiLocal = Reflect(woLocal, wh);
+    if (wiLocal.z > 0) {
+      interaction.wi = frame.LocalToWorld(wiLocal);
+      if (pdf_in != nullptr) *pdf_in = this->pdf(interaction);
+      return evaluate(interaction);
+    }
+  }
+
   return Vec3f(0.0F);
   // END: TEMPLATE CODE
 }
