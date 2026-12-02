@@ -138,8 +138,9 @@ Vec3f PathIntegrator::Li(
     // BEGIN: TEMPLATE CODE
     Float pdf = 0.0F;
     Vec3f f(0.0F);
-    (void)sampler;
-    UNIMPLEMENTED;
+    // 这次调用完成了把新的方向写到interaction.wi,把pdf的地址交给sample更新数据，把brdf存进f
+    f = bsdf->sample(interaction, sampler, &pdf);
+
     // END: TEMPLATE CODE
 
     if (std::abs(pdf) < EPS) break;
@@ -160,9 +161,11 @@ Vec3f PathIntegrator::Li(
     // be interpreted as 1 - continuation probability.
     //
     // BEGIN: TEMPLATE CODE
-    (void)f;
-    (void)pdf;
-    UNIMPLEMENTED;
+    float cosTheta = interaction.cosThetaI();
+    beta *= f * std::abs(cosTheta) / pdf;
+    const float u = sampler.get1D();
+    if (u < rr_threshold) break;
+    beta /= (1.0f - rr_threshold);
     // END: TEMPLATE CODE
 
     // Spawn a new ray
@@ -217,7 +220,18 @@ Vec3f PathIntegrator::directLighting(
   // interaction point.
   //
   // BEGIN: TEMPLATE CODE
-  UNIMPLEMENTED;
+  auto shadowRay    = interaction.spawnRayTo(light_interaction);
+  bool unvisibility = scene->isBlocked(shadowRay);
+  if (unvisibility) return L;
+  auto model    = light_interaction.measure;
+  float pdfReal = 0.0f;
+  if (model == EMeasure::EArea) {
+    auto scalar = Dot(light_interaction.normal, -wi);
+    if (scalar <= EPS) return L;
+    pdfReal = lightPdf * (distance_squared / std::abs(scalar));
+  }
+  if (model == EMeasure::ESolidAngle) pdfReal = lightPdf;
+  if (pdfReal >= EPS) return (f * Li / pdfReal);
   // END: TEMPLATE CODE
 
   // The L you returned should be compatible with its usage in Li()
