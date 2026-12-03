@@ -364,10 +364,10 @@ RDR_FORCEINLINE Vec3f UniformSampleHemisphere(const Vec2f &u) {
   // >= 0 }
   //
   // BEGIN: TEMPLATE CODE
-  float theta=std::acos(u.x);
-  float phi=u.y*2*PI;
-  float cosTheta=u.x;
-  float sinTheta=std::sqrt(1-cosTheta*cosTheta);
+  auto theta    = std::acos(u.x);
+  auto phi      = u.y * 2 * PI;
+  auto cosTheta = u.x;
+  auto sinTheta = std::sqrt(1 - cosTheta * cosTheta);
   return SphericalDirection(sinTheta, cosTheta, phi);
   // END: TEMPLATE CODE
 }
@@ -383,9 +383,9 @@ RDR_FORCEINLINE Vec3f CosineSampleHemisphere(const Vec2f &u) {
   // >= 0 }
   //
   // BEGIN: TEMPLATE CODE
-  float phi=2*PI*u.y;
-  float sinTheta=std::sqrt(u.x);
-  float cosTheta=std::sqrt(1-sinTheta*sinTheta);
+  auto phi      = 2 * PI * u.y;
+  auto sinTheta = std::sqrt(u.x);
+  auto cosTheta = std::sqrt(1 - sinTheta * sinTheta);
   return SphericalDirection(sinTheta, cosTheta, phi);
   // END: TEMPLATE CODE
 }
@@ -399,10 +399,10 @@ RDR_FORCEINLINE Vec3f UniformSampleSphere(const Vec2f &u) {
   // This is quite similar.
   //
   // BEGIN: TEMPLATE CODE
-  float phi=2*PI*u.y;
-  float theta=std::acos(1.0f-2.0f*u.x);
-  float sinTheta=std::sin(theta);
-  float cosTheta=std::cos(theta);
+  auto phi      = 2 * PI * u.y;
+  auto theta    = std::acos(1.0f - 2.0f * u.x);
+  auto sinTheta = std::sin(theta);
+  auto cosTheta = std::cos(theta);
   return SphericalDirection(sinTheta, cosTheta, phi);
   // END: TEMPLATE CODE
 }
@@ -577,7 +577,7 @@ struct BeckmannDistribution {
       Float m_alpha_x2 = alpha_x * alpha_x;
       Float m_alpha_y2 = alpha_y * alpha_y;
       tan2_theta       = -log_sample / (cos_phi * cos_phi / m_alpha_x2 +
-                                     sin_phi * sin_phi / m_alpha_y2);
+                                           sin_phi * sin_phi / m_alpha_y2);
     }
 
     Float cos_theta = 1 / std::sqrt(1 + tan2_theta);

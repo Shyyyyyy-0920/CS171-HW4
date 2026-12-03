@@ -161,9 +161,9 @@ Vec3f PathIntegrator::Li(
     // be interpreted as 1 - continuation probability.
     //
     // BEGIN: TEMPLATE CODE
-    float cosTheta = interaction.cosThetaI();
+    auto cosTheta = interaction.cosThetaI();
     beta *= f * std::abs(cosTheta) / pdf;
-    const float u = sampler.get1D();
+    auto u = sampler.get1D();
     if (u < rr_threshold) break;
     beta /= (1.0f - rr_threshold);
     // END: TEMPLATE CODE
@@ -181,26 +181,25 @@ Vec3f PathIntegrator::directLighting(
   if (scene->getLights().empty()) return L;
 
   // Sampling from the light distribution
-  SurfaceInteraction light_interaction =
-      scene->sampleEmitterDirect(interaction, sampler);
-  const Light *light = light_interaction.light;
+  auto light_interaction = scene->sampleEmitterDirect(interaction, sampler);
+  auto *light            = light_interaction.light;
   if (light == nullptr) return L;
 
-  Float lightPdf = light_interaction.pdf;
+  auto lightPdf = light_interaction.pdf;
   if (lightPdf < EPS) return L;
 
-  Vec3f l                = light_interaction.p - interaction.p;
-  Float distance_squared = SquareNorm(l);
+  auto l                = light_interaction.p - interaction.p;
+  auto distance_squared = SquareNorm(l);
   if (distance_squared < EPS) return L;
-  Vec3f wi         = Normalize(l);
+  auto wi          = Normalize(l);
   interaction.wi   = wi;
-  const BSDF *brdf = interaction.bsdf;
+  const auto *brdf = interaction.bsdf;
   if (brdf == nullptr) return L;
 
-  Vec3f f = max(Dot(wi, interaction.normal), 0) * brdf->evaluate(interaction);
+  auto f = max(Dot(wi, interaction.normal), 0) * brdf->evaluate(interaction);
   if (Norm(f) < EPS) return L;
 
-  Vec3f Li = light->Le(light_interaction, -wi);
+  auto Li = light->Le(light_interaction, -wi);
   if (Norm(Li) < EPS) return L;
 
   // TODO(HW4): compute the last factors in each terms of the series.
@@ -221,10 +220,10 @@ Vec3f PathIntegrator::directLighting(
   //
   // BEGIN: TEMPLATE CODE
   auto shadowRay    = interaction.spawnRayTo(light_interaction);
-  bool unvisibility = scene->isBlocked(shadowRay);
+  auto unvisibility = scene->isBlocked(shadowRay);
   if (unvisibility) return L;
-  auto model    = light_interaction.measure;
-  float pdfReal = 0.0f;
+  auto model   = light_interaction.measure;
+  auto pdfReal = 0.0f;
   if (model == EMeasure::EArea) {
     auto scalar = Dot(light_interaction.normal, -wi);
     if (scalar <= EPS) return L;

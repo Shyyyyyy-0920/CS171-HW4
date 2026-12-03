@@ -27,7 +27,10 @@
 
 #include "rdr/fresnel.h"
 #include "rdr/interaction.h"
+#include "rdr/math_aliases.h"
 #include "rdr/math_utils.h"
+#include "rdr/platform.h"
+#include "rdr/properties.h"
 
 RDR_NAMESPACE_BEGIN
 
@@ -68,7 +71,7 @@ void IdealDiffusion::crossConfiguration(
 }
 
 Vec3f IdealDiffusion::evaluate(SurfaceInteraction &interaction) const {
-  const Vec3f normal = obtainOrientedNormal(interaction, twosided);
+  auto normal = obtainOrientedNormal(interaction, twosided);
   if (Dot(interaction.wi, normal) < 0 || Dot(interaction.wo, normal) < 0)
     return {0, 0, 0};
   return texture->evaluate(interaction) * INV_PI;
@@ -81,10 +84,10 @@ Float IdealDiffusion::pdf(SurfaceInteraction &interaction) const {
   // And the incoming direction is stored in interaction.wi
   //
   // BEGIN: TEMPLATE CODE
-  const Vec3f normal = obtainOrientedNormal(interaction, twosided);
+  auto normal = obtainOrientedNormal(interaction, twosided);
   if (Dot(interaction.wi, normal) < 0 || Dot(interaction.wo, normal) < 0)
     return 0.0f;
-  float cosTheta = Dot(interaction.wi, normal);
+  auto cosTheta = Dot(interaction.wi, normal);
   return cosTheta / PI;
   // END: TEMPLATE CODE
 }
@@ -101,13 +104,13 @@ Vec3f IdealDiffusion::sample(
   // and return the evaluated BSDF value.
   //
   // BEGIN: TEMPLATE CODE
-  const Vec3f normal = obtainOrientedNormal(interaction, twosided);
+  auto normal = obtainOrientedNormal(interaction, twosided);
   Frame frame(normal);
-  auto u              = sampler.get2D();
-  auto c              = CosineSampleHemisphere(u);
-  const Vec3f wiWorld = frame.LocalToWorld(c);
-  interaction.wi      = wiWorld;
-  auto p              = pdf(interaction);
+  auto u         = sampler.get2D();
+  auto c         = CosineSampleHemisphere(u);
+  auto wiWorld   = frame.LocalToWorld(c);
+  interaction.wi = wiWorld;
+  auto p         = pdf(interaction);
   if (out_pdf != nullptr) *out_pdf = p;
   auto fr = evaluate(interaction);
   return fr;
@@ -173,7 +176,7 @@ Vec3f Glass::sample(
   auto F = FresnelDielectric(cosOut, 1.0f, eta);  // 这是反射概率
   Vec3f wt(0.0f);
   // wo指回射线来的一侧，nFace朝向那一侧，etaRatio是来的一侧除以要去的一侧，wt表示穿过界面之后的世界方向
-  const bool canRefract = Refract(wo, nFace, etaRatio, wt);
+  auto canRefract = Refract(wo, nFace, etaRatio, wt);
   if (canRefract) {
     auto u = sampler.get1D();
     if (u < F) {
@@ -238,22 +241,22 @@ Vec3f MicrofacetReflection::evaluate(SurfaceInteraction &interaction) const {
   // TODO(HW4): Bonus, implement Microfacet Reflection evaluation
   // BEGIN: TEMPLATE CODE
   Frame frame(interaction.shading.n);
-  const Vec3f wiLocal = frame.WorldToLocal(interaction.wi);
-  const Vec3f woLocal = frame.WorldToLocal(interaction.wo);
+  auto wiLocal = frame.WorldToLocal(interaction.wi);
+  auto woLocal = frame.WorldToLocal(interaction.wo);
   if (wiLocal.z > 0 && woLocal.z > 0) {
     // 计算正面反射
-    const Vec3f wh = Normalize(wiLocal + woLocal);
+    auto wh = Normalize(wiLocal + woLocal);
     // dsit是材质已经创建好的Beckmann分布对象，
     // 他的alphaxy是来自场景的json，控制微表面法线沿局部两个轴分散的多开
     // 因此D也就是wh附近的微表面法线密度
-    const float D = dist.D(wh);
+    auto D = dist.D(wh);
     // 这是微表面的遮蔽系数，
-    const float G = dist.G(woLocal, wiLocal);
+    auto G = dist.G(woLocal, wiLocal);
     // 算这块微表面反射了多少入射光
-    const float cosThetaFacet = Dot(wiLocal, wh);
+    auto cosThetaFacet = Dot(wiLocal, wh);
     // etaI是入射侧的折射率，etaT是金属复折射率的实部，都按RGB三个通过储存,k是金属的消光系数也就是复折射率的虚部
-    const Vec3f F = FresnelConductor(cosThetaFacet, etaI, etaT, k);
-    auto fr       = D * G * F / (4 * wiLocal.z * woLocal.z);
+    auto F  = FresnelConductor(cosThetaFacet, etaI, etaT, k);
+    auto fr = D * G * F / (4 * wiLocal.z * woLocal.z);
     return fr * R->evaluate(interaction);
   }
   return Vec3f(0.0F);
@@ -264,14 +267,14 @@ Float MicrofacetReflection::pdf(SurfaceInteraction &interaction) const {
   // TODO(HW4): Bonus, implement Microfacet Reflection PDF computation
   // BEGIN: TEMPLATE CODE
   Frame frame(interaction.shading.n);
-  const Vec3f wiLocal = frame.WorldToLocal(interaction.wi);
-  const Vec3f woLocal = frame.WorldToLocal(interaction.wo);
+  auto wiLocal = frame.WorldToLocal(interaction.wi);
+  auto woLocal = frame.WorldToLocal(interaction.wo);
   if (wiLocal.z > 0 && woLocal.z > 0) {
     // 固定wo后采样先抽一个微表面法线wh，再用wh把woLocal反射成wiLocal
     // 计算正面反射
-    const Vec3f wh = Normalize(wiLocal + woLocal);
+    auto wh = Normalize(wiLocal + woLocal);
     // 这是按照D(wh)*abs(wh.z)算密度
-    const float pdfWh = dist.pdf(woLocal, wh);
+    auto pdfWh = dist.pdf(woLocal, wh);
     return pdfWh / (4 * std::abs(Dot(woLocal, wh)));
   }
   return 0.0F;
@@ -284,12 +287,12 @@ Vec3f MicrofacetReflection::sample(
   // BEGIN: TEMPLATE CODE
   if (pdf_in != nullptr) *pdf_in = 0.0f;
   Frame frame(interaction.shading.n);
-  const Vec3f woLocal = frame.WorldToLocal(interaction.wo);
+  auto woLocal = frame.WorldToLocal(interaction.wo);
   if (woLocal.z > 0) {
-    const Vec2f u  = sampler.get2D();
-    const Vec3f wh = dist.sampleWh(woLocal, u);
+    auto u  = sampler.get2D();
+    auto wh = dist.sampleWh(woLocal, u);
     // 这是按照D(wh)*abs(wh.z)算密度
-    const Vec3f wiLocal = Reflect(woLocal, wh);
+    auto wiLocal = Reflect(woLocal, wh);
     if (wiLocal.z > 0) {
       interaction.wi = frame.LocalToWorld(wiLocal);
       if (pdf_in != nullptr) *pdf_in = this->pdf(interaction);
@@ -305,5 +308,103 @@ Vec3f MicrofacetReflection::sample(
 bool MicrofacetReflection::isDelta() const {
   return false;
 }
+// props是这个材质的json配置
+RoughPlastic::RoughPlastic(const Properties &props)
+    : BSDF(props),
+      eta(props.getProperty<Float>("eta", 1.5f)),
+      dist(props.getProperty<Float>("alpha_x", 0.1f),
+          props.getProperty<Float>(
+              "alpha_y", 0.1f)) {  // 控制表面法线沿局部X，Y轴分散的程度
+}
+// 作用是把json中的纹理名字变成可以调用的纹理对象
+void RoughPlastic::crossConfiguration(
+    const CrossConfigurationContext &context) {
+  // texture_name是JSON里的键，和构造函数里读eta一样
+  auto name        = properties.getProperty<std::string>("texture_name");
+  auto texture_ptr = context.textures.find(name);
+  if (texture_ptr != context.textures.end()) {
+    // 这里second是纹理对象的引用，first是纹理名字
+    baseColorTexture = texture_ptr->second;
+  } else {
+    // 这里{}不是乱加的，可以把报错时缺少的是那张纹理显示出来
+    Exception_("Texture {} not found", name);
+  }
+  clearProperties();
+}
+Vec3f RoughPlastic::evaluate(SurfaceInteraction &interaction) const {
+  // 塑料表层的高光
+  Frame frame(interaction.shading.n);
+  auto wiLocal = frame.WorldToLocal(interaction.wi);
+  auto woLocal = frame.WorldToLocal(interaction.wo);
+  if (wiLocal.z > 0 && woLocal.z > 0) {
+    // 计算正面反射
+    auto wh = Normalize(wiLocal + woLocal);
+    // dsit是材质已经创建好的Beckmann分布对象，
+    // 他的alphaxy是来自场景的json，控制微表面法线沿局部两个轴分散的多开
+    // 因此D也就是wh附近的微表面法线密度
+    auto D = dist.D(wh);
+    // 这是微表面的遮蔽系数，
+    auto G = dist.G(woLocal, wiLocal);
+    // 算这块微表面反射了多少入射光
+    auto cosThetaFacet = Dot(wiLocal, wh);
+    // 第一项是光相对于这块微表面的入射角余弦，1.0f是入射侧空气的折射率，eta是构造函数读进来的塑料折射率
+    auto F = FresnelDielectric(cosThetaFacet, 1.0f, eta);
+    // 塑料表层高光
+    auto fspecular = D * G * F / (4 * wiLocal.z * woLocal.z);
+    auto rou       = baseColorTexture->evaluate(interaction);
+    auto FIn       = FresnelDielectric(wiLocal.z, 1.0f, eta);
+    auto FOut      = FresnelDielectric(woLocal.z, 1.0f, eta);
+    auto etaSquare = 1.0f / (eta * eta);
+    // 用基地反射近似
+    auto fDiffuse = rou * INV_PI * (1 - FIn) * (1 - FOut) * etaSquare;
+    return Vec3f(fspecular) + fDiffuse;
+  }
+  return Vec3f(0.0F);
+}
+Float RoughPlastic::pdf(SurfaceInteraction &interaction) const {
+  // 本质是全概率公式，同一个wiLocal既可以通过高光采样产生，也可以通过漫反射采样产生
+  Frame frame(interaction.shading.n);
+  auto wiLocal = frame.WorldToLocal(interaction.wi);
+  auto woLocal = frame.WorldToLocal(interaction.wo);
+  if (wiLocal.z > 0 && woLocal.z > 0) {
+    // 固定wo后采样先抽一个微表面法线wh，再用wh把woLocal反射成wiLocal
+    // 计算正面反射
+    auto wh = Normalize(wiLocal + woLocal);
+    // 这是按照D(wh)*abs(wh.z)算密度
+    auto pdfWh       = dist.pdf(woLocal, wh);
+    auto pdfSpecular = pdfWh / (4 * std::abs(Dot(woLocal, wh)));
+    auto pdfDiffuse  = wiLocal.z * INV_PI;
+    return pSpecular * pdfSpecular + (1 - pSpecular) * pdfDiffuse;
+  }
+  return 0.0F;
+}
+Vec3f RoughPlastic::sample(
+    SurfaceInteraction &interaction, Sampler &sampler, Float *pdf_in) const {
+  if (pdf_in != nullptr) *pdf_in = 0.0f;
+  Frame frame(interaction.shading.n);
+  auto woLocal = frame.WorldToLocal(interaction.wo);
+  if (woLocal.z > 0) {
+    auto u       = sampler.get2D();
+    auto uBranch = sampler.get1D();
+    Vec3f wiLocal(0.0f);
+    if (uBranch < pSpecular) {
+      auto wh = dist.sampleWh(woLocal, u);
+      // 这是按照D(wh)*abs(wh.z)算密度
+      wiLocal = Reflect(woLocal, wh);
 
+    } else {
+      wiLocal = CosineSampleHemisphere(u);
+    }
+    if (wiLocal.z > 0) {
+      interaction.wi = frame.LocalToWorld(wiLocal);
+      if (pdf_in != nullptr) *pdf_in = this->pdf(interaction);
+      return evaluate(interaction);
+    }
+  }
+
+  return Vec3f(0.0F);
+}
+bool RoughPlastic::isDelta() const {
+  return false;
+}
 RDR_NAMESPACE_END

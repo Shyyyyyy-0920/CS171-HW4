@@ -26,6 +26,9 @@
 #ifndef __BSDF_H__
 #define __BSDF_H__
 
+#include "rdr/factory.h"
+#include "rdr/math_utils.h"
+#include "rdr/properties.h"
 #include "rdr/rdr.h"
 #include "rdr/texture.h"
 
@@ -184,10 +187,29 @@ private:
 
   const BeckmannDistribution dist;
 };
+class RoughPlastic final : public BSDF {
+public:
+  RoughPlastic(const Properties &props);
+  void crossConfiguration(const CrossConfigurationContext &context) override;
+  Vec3f evaluate(SurfaceInteraction &interaction) const override;
+  Float pdf(SurfaceInteraction &interaction) const override;
+  Vec3f sample(SurfaceInteraction &interaction, Sampler &sampler,
+      Float *pdf = nullptr) const override;
+  bool isDelta() const override;
 
+private:
+  // 基底的颜色纹理,Texture是抽象类，具体的纹理对象要按场景json的textures配置
+  ref<Texture> baseColorTexture;
+  // 塑料相对于空气的折射率，用于计算表层的Fresnel
+  const float eta;
+  // 控制表层高光的宽度，之后由构造函数读alphaxy来初始化
+  const BeckmannDistribution dist;
+  const float pSpecular = 0.5f;
+};
 RDR_REGISTER_CLASS(IdealDiffusion)
 RDR_REGISTER_CLASS(Glass)
 RDR_REGISTER_CLASS(MicrofacetReflection)
+RDR_REGISTER_CLASS(RoughPlastic)
 RDR_REGISTER_FACTORY(BSDF, [](const Properties &props) -> BSDF * {
   auto type = props.getProperty<std::string>("type", "diffuse");
   if (type == "diffuse") {
@@ -196,6 +218,8 @@ RDR_REGISTER_FACTORY(BSDF, [](const Properties &props) -> BSDF * {
     return Memory::alloc<Glass>(props);
   } else if (type == "roughconductor") {
     return Memory::alloc<MicrofacetReflection>(props);
+  } else if (type == "roughplastic") {
+    return Memory::alloc<RoughPlastic>(props);
   } else {
     Exception_("Material type {} not supported", type);
   }
