@@ -31,15 +31,18 @@ Be prepared to demonstrate your code and results to TAs, including any optional 
 ## 对于命令行渲染指令
 - 渲染漫反射Cornell Box
 - .\renderer.exe -o "E:\00_CS171\ShanghaiTech-CS171\HW\CS171-HW4\assets\cbox-local.exr" "E:\00_CS171\ShanghaiTech-CS171\HW\CS171-HW4\data\cbox.json"
+- maxdepth为1和12版本
+- .\renderer.exe --override "{\"integrator\":{\"spp\":128,\"max_depth\":1}}" -o "../cornell-depth1.exr" "data/cbox.json"
+- .\renderer.exe --override "{\"integrator\":{\"spp\":128,\"max_depth\":12}}" -o "../cornell-depth12.exr" "data/cbox.json"
 - 跑玻璃版
 - .\renderer.exe -o "E:\00_CS171\ShanghaiTech-CS171\HW\CS171-HW4\assets\cbox_glass-local.exr" "E:\00_CS171\ShanghaiTech-CS171\HW\CS171-HW4\data\cbox_glass.json"
 - 渲染微表面反射
 - .\renderer.exe --override "{\"integrator\":{\"type\":\"legacy\"}}" -o "E:\00_CS171\ShanghaiTech-CS171\HW\CS171-HW4\assets\veach-local.exr" "E:\00_CS171\ShanghaiTech-CS171\HW\CS171-HW4\data\veach.json"
 - 粗糙塑料表面，原场景灯光
-- .\build\src\renderer.exe -o "../o3-original-red-alpha006.exr" "data/o3-cbox-original-light.json"
-- .\build\src\renderer.exe --override "{\"materials\":{\"plastic_sphere\":{\"alpha_x\":0.30,\"alpha_y\":0.30}}}" -o "../o3-original-red-alpha030.exr" "data/o3-cbox-original-light.json"
-- .\build\src\renderer.exe --override "{\"materials\":{\"plastic_sphere\":{\"alpha_x\":0.30,\"alpha_y\":0.30}},\"textures\":{\"plastic_base\":{\"color\":[0.06,0.52,0.59]}}}" -o "../o3-original-teal-alpha030.exr" "data/o3-cbox-original-light.json"
+- .\renderer.exe -o "../o3-original-red-alpha006.exr" "data/o3-cbox-original-light.json"
+- .\renderer.exe --override "{\"materials\":{\"plastic_sphere\":{\"alpha_x\":0.30,\"alpha_y\":0.30}}}" -o "../o3-original-red-alpha030.exr" "data/o3-cbox-original-light.json"
+- .\renderer.exe --override "{\"materials\":{\"plastic_sphere\":{\"alpha_x\":0.30,\"alpha_y\":0.30}},\"textures\":{\"plastic_base\":{\"color\":[0.06,0.52,0.59]}}}" -o "../o3-original-teal-alpha030.exr" "data/o3-cbox-original-light.json"
 - 加侧前方补光
-- .\build\src\renderer.exe -o "../o3-red-alpha006.exr" "data/o3-cbox-front-fill.json"
-- .\build\src\renderer.exe --override "{\"materials\":{\"plastic_sphere\":{\"alpha_x\":0.30,\"alpha_y\":0.30}}}" -o "../o3-red-alpha030.exr" "data/o3-cbox-front-fill.json"
-- .\build\src\renderer.exe --override "{\"materials\":{\"plastic_sphere\":{\"alpha_x\":0.30,\"alpha_y\":0.30}},\"textures\":{\"plastic_base\":{\"color\":[0.06,0.52,0.59]}}}" -o "../o3-teal-alpha030.exr" "data/o3-cbox-front-fill.json"
+- .\renderer.exe -o "../o3-red-alpha006.exr" "data/o3-cbox-front-fill.json"
+- .\renderer.exe --override "{\"materials\":{\"plastic_sphere\":{\"alpha_x\":0.30,\"alpha_y\":0.30}}}" -o "../o3-red-alpha030.exr" "data/o3-cbox-front-fill.json"
+- .\renderer.exe --override "{\"materials\":{\"plastic_sphere\":{\"alpha_x\":0.30,\"alpha_y\":0.30}},\"textures\":{\"plastic_base\":{\"color\":[0.06,0.52,0.59]}}}" -o "../o3-teal-alpha030.exr" "data/o3-cbox-front-fill.json"

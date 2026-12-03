@@ -570,7 +570,7 @@ Computing Machinery]
       \unvbox\@mpfootins
     \fi
     \@minipagefalse   %% added 24 May 89
-  \radiance@endgroup
+  \color@endgroup
   \egroup
   \expandafter\@iiiparbox\@mpargs{\unvbox\@tempboxa}}
 \def\@makefntext{\noindent\@makefnmark}
@@ -581,10 +581,10 @@ Computing Machinery]
     \protected@edef\@currentlabel{%
        \csname p@footnote\endcsname\@thefnmark
     }%
-    \radiance@begingroup
+    \color@begingroup
       \@makefntext{%
         \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
-    \radiance@endgroup}}%
+    \color@endgroup}}%
 \fi
 \long\def\@mpfootnotetext#1{%
   \global\setbox\@mpfootins\vbox{%
@@ -594,10 +594,10 @@ Computing Machinery]
     \@parboxrestore
     \protected@edef\@currentlabel
          {\csname p@mpfootnote\endcsname\@thefnmark}%
-    \radiance@begingroup\centering
+    \color@begingroup\centering
       \@makefntext{%
         \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
-    \radiance@endgroup}}
+    \color@endgroup}}
 \def\@makefnmark{\hbox{\@textsuperscript{\normalfont\@thefnmark}}}
 \def\@textbottom{\vskip \z@ \@plus 1pt}
 \let\@texttop\relax
@@ -689,7 +689,7 @@ Computing Machinery]
   \@minipagefalse
   \outer@nobreak
   \egroup
-  \radiance@endbox
+  \color@endbox
   \global\setbox\@currbox=\vbox{\moveleft
     \dimexpr(\fulltextwidth-\textwidth)\box\@currbox}%
   \wd\@currbox=\textwidth
@@ -1362,7 +1362,7 @@ Computing Machinery]
         \raisebox{-2ex}[\z@][\z@]{\makebox[0pt][l]{\large\bfseries
             Unpublished
             working draft. Not for distribution}}%
-       \radiance[gray]{0.9}%
+       \color[gray]{0.9}%
     \fi
     \parindent\z@\parskip0.1\baselineskip
     \if@ACM@authorversion\else
@@ -1905,7 +1905,7 @@ Computing Machinery]
   \def\ACM@mk@linecount{%
     \savebox{\ACM@linecount@bx}[4em][t]{\parbox[t]{4em}{%
         \setlength{\ACM@linecount@bxht}{-\baselineskip}%
-        \loop{\radiance{red}\scriptsize\the\ACM@linecount}\\
+        \loop{\color{red}\scriptsize\the\ACM@linecount}\\
         \global\advance\ACM@linecount by \@ne
         \addtolength{\ACM@linecount@bxht}{\baselineskip}%
         \ifdim\ACM@linecount@bxht<\textheight\repeat}}}

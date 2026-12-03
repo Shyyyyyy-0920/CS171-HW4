@@ -1,138 +1,426 @@
-\documentclass[acmsmall]{acmart}
+\documentclass[acmtog]{acmart}
+\settopmatter{printacmref=false}
 \usepackage{graphicx}
 \usepackage{subfigure}
-\usepackage{natbib}
-\usepackage{listings}
-\usepackage{bm}
 \usepackage{amsmath}
 
-\definecolor{blve}{rgb}{0.3372549 , 0.61176471, 0.83921569}
-\definecolor{gr33n}{rgb}{0.29019608, 0.7372549, 0.64705882}
-\makeatletter
-\lst@InstallKeywords k{class}{classstyle}\slshape{classstyle}{}ld
-\makeatother
-\lstset{language=C++,
-  basicstyle=\ttfamily,
-  keywordstyle=\radiance{blve}\ttfamily,
-  stringstyle=\radiance{red}\ttfamily,
-  commentstyle=\radiance{magenta}\ttfamily,
-  morecomment=[l][\radiance{magenta}]{\#},
-  classstyle = \bfseries\radiance{gr33n},
-  tabsize=2,
-  columns=fullflexible,
-  breakatwhitespace=true, 
-  breaklines=true, 
-}
-\lstset{basicstyle=\ttfamily}
+\title[Assignment 4: Global Illumination]{%
+  \texorpdfstring{Assignment 4:\\{Global Illumination}}{Assignment 4: Global Illumination}}
+\author{Name: \quad Shu Haoyu\\
+Student number: \quad 2024533012\\
+Email: \quad shuhy2024@shanghaitech.edu.cn}
+\renewcommand{\shortauthors}{Shu Haoyu}
+\renewcommand{\dbltopfraction}{0.88}
+\setcounter{dbltopnumber}{3}
+\setlength{\emergencystretch}{1.5em}
 
-% Title portion
-\title{RDR171: A Teaching-Oriented Renderer}
-\author{CS171 TA Group, ShanghaiTech University}
-
-% TODO: include a figure
-
-% Document starts
 \begin{document}
 \maketitle
+\vspace*{2ex}
 
 \section{Introduction}
 
-The CS171 Renderer (\textit{RDR171}) is a teaching-oriented renderer designed and maintained by CS171 TAs since 2023. It is designed to be simple, concise, and easy to understand, and implemented with the following sentence in mind: \textit{Nothing for efficiency but all for intelligibility}. Some core function implementations are left blank for you to fill in. After your implementation, this renderer should be able to render simple scenes correctly and be readily extended to support more features. Although it is far from the word \textit{renderer} that describes, we retain it in its name.
+In Assignment 3, the ray tracer estimated direct illumination at a surface hit.
+In this assignment, I extend RDR171 to trace a path through several surface
+interactions. Each hit can add direct illumination, and a sampled material
+direction continues the path. This allows the red and green Cornell box walls
+to illuminate nearby surfaces indirectly.
 
-\section{A Note from Your Friendly TA}
-
-Understanding, designing and implementing a modern renderer is a challenging task for an undergraduate. And in fact, although these algorithms are well established, it is not likely that you are going to see a renderer like this in most of the game industry. Interviewers are not interested in this kind of Path-tracing based renderer but in those rasterizers equipped with Real-time Rendering techniques.
-
-But why we are teaching you this? Why do you need to suffer the math and intricacy of building a redundant thing that falls your hair? Because it is worth it. This renderer serves as a complementary set of previous ShanghaiTech courses, teaching you the basic principles of larger system abstraction, implementation and debugging. If you are already skilled at these, then congratulations, this assignment will not be too difficult. But if you are not skilled, this will be a good opportunity. This holds true for students from all directions aside from Computer Graphics. Remember, we know its complexity, and you can always ask the teaching assistants for help.
-
-One more thing. Please do not open-source your code on GitHub or other hosting platforms even after the course is over. We don't have an effective means to control the uploading of code, but we sincerely hope that you will not do this. Uploading your implementation is yet another kind of severe plagiarism since it infringes on later students' power to learn.
-
-Thank you for reading. Your journey is about to begin, happy rendering!
-
-\section{Some Useful Resources}
-
-Before we delve into the details of the renderer, let's first take a look at some resources that you may find useful. You are heavily encouraged to read the implementations and resources we listed here \textbf{with proper reference}. Code-reading ability is part of this assignment.
-
-This list is sorted by recommendation level.
-
-\begin{enumerate}
-  \item \textbf{PBRT-v3}. PBRT-v3 is a prestigious renderer that is widely referenced by other renderers (including ours). You are free to borrow code from PBRT \textbf{with proper reference}. It is also encouraged to read the \textit{Physically Based Rendering: From Theory to implementation}.
-  \item \textbf{Mitsuba 0.6/3}. Mitsuba is an accurate and efficient research-oriented renderer. We do also provide scene files in Mitsuba's format for sake of reference. If your result is different from Mitsuba's, then there must be something wrong with your implementation.
-  \item \textbf{Nori2 Ray Tracer}. Nori2 looks like a lite version of Mitsuba 0.6. If you are not satisfied with the design of this assignment, you can first read Nori2 before going into Mitsuba 0.6.
-  \item \textbf{PBRT-v4}. PBRT-v4 is the successor of PBRT-v3, which further supports GPU rendering and advanced volume rendering. Its implementation is heavy to support GPU and is not recommended for reading for the novice.
-  \item \textbf{Ray Tracing in One Weekend}. This project is easy and fun at the expense of not mathematically rigorous. But it is exactly a good introduction.
-  \item \textbf{MoonRay}. Moonray is Dreamwork's open-source industrial renderer, which is complex. Just listed it here for fun ;)
-\end{enumerate}
+The required work covers three direction samplers, ideal Lambertian
+diffusion, path tracing with explicit light sampling, and Fresnel glass.
+The two extensions are O1 (Beckmann microfacet reflection) and O3 (rough
+plastic). I reuse the ray--triangle and ray--box intersection routines, CPU
+BVH, and sub-pixel sampling structure from Assignment 3.
 
 \section{Read and Compile}
 
-Wait! Again, before delving into the codebase, let us discuss \textit{how to read larger codebases}, which is a necessary skill that this assignment will require. I do remember one great sentence from probably SICP, as you grow in your engineering reading skills, you not only understand what to read but more importantly, \textbf{what not to read}. That is to say, you should learn to skip. If a project requires you to focus on a large amount of code at the same time, there may be something wrong with the project itself. As for this assignment, you should probably neglect the scene config loading part and more specifically, those nuance usage of C++ features. For example, in implementing the integrator, the only reference you might use is a single line of formula that we'll include later.
+I configured the project in VS Code with CMake Tools. The Windows toolchain
+uses MinGW-w64 GCC 15.2.0, CMake 4.0.2, and Ninja 1.13.2. I used a Debug build
+for development and tests. The report images use a separate Release build.
+Both builds use the supplied CPU acceleration structure with
+\texttt{USE\_EMBREE} disabled.
 
-Then, choose a platform you are passionate about. We provide a \texttt{CMakeLists.txt}, so you should use an editor or IDE that supports CMake. Out of selfishness, I recommend using Visual Studio Code with \texttt{clangd} extension for medium-sized C++ projects. Here is just an example of how to compile the codebase. Your case might be different.
+I enabled \texttt{CMAKE\_EXPORT\_COMPILE\_COMMANDS} and pointed clangd at the
+out-of-source build directory. For example, I can use Go to Definition on
+\texttt{bsdf->sample()} in \texttt{PathIntegrator::Li()} to open the material
+interface in \texttt{bsdf.h}, then use Find All References to locate the
+call sites. To follow the renderer entry point, I start at \texttt{main()},
+follow scene creation to \texttt{NativeRender}, and check the integrator factory.
+The scene setting \texttt{legacy} selects the \texttt{PathIntegrator} used
+in these experiments.
 
-\begin{lstlisting}
-  cmake -B build/ -DCMAKE_EXPORT_COMPILE_COMMANDS=True -DCMAKE_BUILD_TYPE=RelWithDebInfo
-  cmake --build ./build -j 4
-  ln -s build/compile_commands.json ./ 
-\end{lstlisting}
+\section{Implementation Details}
 
-You can also use \texttt{compiledb} to generate \texttt{compile\_commands.json}, which is common for server-side compiling. It can capture the invocations to the compiler through a \texttt{strace}-like manner. Anyway, you \textbf{always} need to have a handy way to traverse around the codebase; rename symbols; jump to definition; and find all references. \textbf{You should include your approach in your report.} If you haven't done it before. We highly recommend you do it now. You can ask the TA for help if necessary.
+\subsection{Sampling directions}
 
-\begin{enumerate}
-  \item Compile the codebase. Include your way of compiling, e.g. IDE, command line, etc. in your report.
-  \item Include your way of traversing around the codebase, e.g. CLion or Visual Studio, \texttt{clangd}, etc. in your report. This should not be solely Ctrl+F.
-  \item Try to get to the file that contains \texttt{main()} and go through the pipeline. Remember, skip the peripherals.
-\end{enumerate}
+The three samplers in \texttt{include/rdr/math\_utils.h} take a
+\texttt{Vec2f} input \texttt{u}, with components drawn from $[0,1)$.
+They return a unit direction in local coordinates. The local normal is
+the $+z$ axis, and the azimuth in all three cases is
+$\phi=2\pi\,\texttt{u.y}$. Using $z=\cos\theta$ gives the following mapping:
+\begin{equation}
+\begin{array}{lcc}
+\hline
+\text{Distribution} & z & p_\omega \\ \hline
+\text{Uniform hemisphere} & u_x & 1/(2\pi) \\
+\text{Cosine hemisphere} & \sqrt{1-u_x} & z/\pi \\
+\text{Uniform sphere} & 1-2u_x & 1/(4\pi) \\
+\hline
+\end{array}
+\label{eq:samplers}
+\end{equation}
+Here $p_\omega$ is density per unit solid angle. For the cosine sampler,
+the code first calculates \texttt{sinTheta} as $\sqrt{u_x}$ and obtains
+\texttt{cosTheta} from it. For the sphere, the implementation obtains
+\texttt{theta} with \texttt{acos} and passes its sine and cosine to
+\texttt{SphericalDirection}. The uniform hemisphere uses the cosine
+directly. Uniform density over a hemisphere is obtained by making $z$
+uniform, since a spherical band of fixed height has the same solid angle
+at every height.
 
-\section{Phase 1: Understanding the Basics}
+\subsection{Ideal Lambertian diffusion}
 
-To get your hands wet, we provide a simple executable that demonstrates the basic use and conventions of the renderer. You should open \texttt{src/conventions.cpp} and read the code. Then compile and run it.
+\texttt{IdealDiffusion::evaluate()} returns $\rho/\pi$, where $\rho$ is
+the RGB texture evaluated at the surface interaction. In \texttt{pdf()},
+the density for \texttt{interaction.wi} is
+$\max(0,\mathbf n_s\cdot\omega_i)/\pi$ on the valid side. Here
+$\mathbf n_s$ is the oriented shading normal. The \texttt{twosided}
+setting allows the helper to orient that normal toward \texttt{wo}.
+The PDF is zero if either direction points below the resulting surface.
 
-The basis of any renderer is always \textit{math library}. Our math library is simple, but it is sufficient for this assignment. You are encouraged to extend this library, for example, SIMD support, Modern C++, autograd, Expression template and so on. You can check the interface in \texttt{include/rdr/math\_aliases.h}, which wraps the \texttt{linalg.h} header-only library. We have basic types like \texttt{Vec3f}, \texttt{Mat3f}, etc. Their use is largely intuitive, but when you feel unsure, you can write extra code in either \texttt{src/conventions.cpp} or \texttt{tests/math\_tests.cpp}. Instead of using Eigen-like interface for linear algebra operations, i.e., \texttt{.dot()}, \texttt{.cwiseProduct()}, our interface is procedure-like. For example, to compute the dot product of two vectors, you should use \texttt{dot(a, b)} instead of \texttt{a.dot(b)}. This makes the code more readable and robust.
+In \texttt{sample()}, \texttt{sampler.get2D()} provides the two random
+numbers for \texttt{CosineSampleHemisphere}. I use \texttt{Frame} to
+convert the sampled local direction to world coordinates and store it
+in \texttt{interaction.wi}. The optional output pointer receives the PDF
+for that direction, and the return value is the RGB BRDF. For a valid
+cosine-weighted sample, multiplying the BRDF by the cosine and dividing by
+the PDF leaves $\rho$ in the path throughput.
 
-It's time to test your understanding of the math library.
-\begin{enumerate}
-  \item Derive the formula of uniformly sampling a point on a disk with radius one.
-  \item Find the jupyter notebook in \texttt{docs/math\_utils.ipynb}, fill your implementation in. [TODO]
-  \item Find the function \texttt{UniformSampleDisk} in \texttt{include/rdr/math\_utils.h}, fill your implementation in.
-\end{enumerate}
+\subsection{Path tracing and direct illumination}
 
-\section{*Phase 1.5: Advanced Math Library}
+\texttt{PathIntegrator::render()} gives each image column a sampler seeded
+with its column index. For every pixel, I sample a sub-pixel position,
+generate a camera ray, call \texttt{Li()}, and send its returned
+radiance to the film. The \texttt{spp} setting is the number of camera
+samples per pixel.
 
-It's time to practice \textit{what not to read}! You are free to skip this section. For those who are interested, the importance of math libraries cannot be overstated. This part serves as a hint. If I had to split a renderer into two parts, I would split it into a math library and a core implementation. Although we are building a relatively simple math library here, it is still worth discussing some advanced topics. Math libraries are not just about basic linear algebra operations, even not just about those fancy solvers. Very often, they appear to us as compilers.
+\paragraph{Explicit light sampling.}
+At a surface, \texttt{directLighting()} samples an emitter and a point
+on it. \texttt{Scene::sampleEmitterDirect()} includes the probability
+of selecting that emitter in the returned \texttt{lightPdf}. From the
+surface point to the light point, \texttt{wi} is the unit direction and
+\texttt{distance\_squared} is the squared distance. A shadow ray from
+\texttt{spawnRayTo()} checks the segment between the two points.
 
-As an example, \texttt{numpy}, \texttt{Eigen3} and \texttt{glm} are math libraries with relatively simple features. They emphasize usability and efficiency. \texttt{PyTorch} and \texttt{Jax} are yet math libraries, they are equipped with some extent of JIT to support graph compilation and autograd simultaneously. They do also support lots of basic linear algebra operations but with some deep optimizations and fancy features inside.
+For an area-measure sample, I convert the PDF to solid angle before
+computing the contribution:
+\begin{equation}
+p_\omega=p_A\,
+\frac{r^2}{|\mathbf n_L\cdot(-\omega_i)|}.
+\label{eq:area-pdf}
+\end{equation}
+Here $p_A$ is \texttt{lightPdf}, $r^2$ is \texttt{distance\_squared}, and
+$\mathbf n_L$ is the light's geometric normal. The code stores the
+converted density in \texttt{pdfReal}. A solid-angle sample already
+supplies that density. For a visible sample, I multiply the emitter's
+radiance by the BRDF and the receiver cosine, then divide by
+\texttt{pdfReal}. Occluded samples and area samples on the back of the
+emitter contribute zero.
 
-For the math library specifically designed for Graphics, we have \texttt{taichi} and \texttt{drjit}. [TODO: hopefully by Hongtu Xu]
+\paragraph{Path continuation.}
+At each hit \texttt{wo} points toward the preceding vertex and is set to
+the negative ray direction. The BSDF returns $f$ and writes the sampled
+\texttt{wi} and \texttt{pdf}. I update the RGB throughput
+\texttt{beta} using the sampled shading-normal cosine. The denominator
+is a direction density for a continuous BSDF and a branch probability
+for ideal glass:
+\begin{equation}
+\boldsymbol\beta\gets\boldsymbol\beta\,
+\frac{f(\omega_i,\omega_o)\,|\mathbf n_s\cdot\omega_i|}
+     {p(\omega_i)}.
+\label{eq:throughput}
+\end{equation}
+I add the direct estimate at each hit using the throughput at that
+vertex. The Cornell box scenes use a Russian roulette termination rate
+of $0.1$, so a surviving path is divided by $0.9$ before its next ray.
+The integrator accumulates emitted radiance when the camera sees a light
+directly or when a delta bounce reaches it. Other surface vertices use
+their explicit light sample to estimate that connection.
 
-\section{Phase 2: Renderer Architecture}
+\subsection{Fresnel glass}
 
-% Function specifications
+In \texttt{Glass::sample()}, \texttt{nOut} is the outward geometric
+normal and \texttt{cosOut} is its signed dot product with
+\texttt{wo}. The sign tells which side the tracing ray comes from.
+\texttt{nFace} points toward that side and \texttt{etaRatio} is the
+ratio of the refractive indices on the tracing ray's starting and
+destination sides. With air outside the glass, this is $1/\eta$ for
+entry and $\eta$ for exit.
 
-This part will also be addressed in the discussion, as it is important.
+\texttt{FresnelDielectric()} returns the reflection fraction $F$.
+I pass \texttt{wo}, \texttt{nFace}, and \texttt{etaRatio} to
+\texttt{Refract()}. It writes a candidate transmitted direction to
+\texttt{wt} and reports whether it exists. When both
+directions exist, I choose reflection with probability $F$ and
+transmission with $1-F$. Total internal reflection uses the reflected
+direction and branch probability~1.
 
-\section{Phase 3: Geometric Functions}
+The result of \texttt{sample()} includes the selected fraction and an
+inverse absolute cosine to fit Equation~\eqref{eq:throughput}. In the
+integrator, the cosine and branch probability cancel their counterparts.
+The selected branch keeps the material tint \texttt{R} or \texttt{T}.
+In radiance mode the transmission branch also uses
+\texttt{etaRatio}$^2$ for the change in projected solid angle
+\cite{pbrt4-dielectric}. For example, at normal incidence with
+$\eta=1.5$ and unit tint, the reflection and transmission probabilities
+are $0.04$ and $0.96$. An air-to-glass transmission sample gives a
+throughput multiplier of $(1/1.5)^2$ before Russian roulette.
 
-\section{Phase 4: Acceleration Structure}
+\subsection{O1: Beckmann microfacet reflection}
 
-\section{Phase 5: Integrator}
+\texttt{MicrofacetReflection} is the \texttt{roughconductor} material.
+I use the shading normal to construct a local frame and check that both
+directions point above the surface. The microfacet normal that reflects
+one direction into the other is
+$\mathbf h=\operatorname{normalize}(\omega_i+\omega_o)$, stored as
+\texttt{wh}. For the BRDF,
+\begin{equation}
+f_{\mathrm{metal}} =
+\mathbf R\,\frac{D(\mathbf h)\,G(\omega_o,\omega_i)\,F_{\mathrm{c}}}
+ {4(\mathbf n_s\cdot\omega_i)(\mathbf n_s\cdot\omega_o)} .
+\label{eq:microfacet}
+\end{equation}
+The Beckmann distribution term $D$ gives the density of facet
+orientation near \texttt{wh}, and $G$ gives the masking and shadowing
+factor for the two directions. $F_{\mathrm c}$ is the RGB conductor
+Fresnel term. Its angle uses \texttt{Dot(wiLocal, wh)}. The
+denominator uses the two local $z$ components, which refer to the
+overall shading normal. $\mathbf R$ is the RGB texture at the hit
+\cite{pbrt3-microfacet}.
 
-\section{*Phase X.1: Advanced Integrator}
+The sampling routine passes \texttt{woLocal} and a 2D sample
+\texttt{u} to \texttt{dist.sampleWh()}. It then reflects
+\texttt{woLocal} about the returned \texttt{wh}. The sampled normal
+density \texttt{pdfWh} must be converted to
+the density of the reflected direction. Probability is preserved
+between corresponding patches on the two unit spheres:
+\begin{equation}
+p_i\,d\omega_i=p_h\,d\omega_h,\qquad
+p_i=\frac{p_h}{4|\omega_o\cdot\mathbf h|}.
+\label{eq:wh-pdf}
+\end{equation}
+The denominator is the solid-angle ratio for reflection.
+\texttt{pdf()} reconstructs \texttt{wh} using the known \texttt{wi} and
+\texttt{wo} and applies this conversion. Valid samples write a
+world-space \texttt{wi}; the material then evaluates the BRDF and its
+direction PDF for that pair.
 
-\section{*Phase X.2: Advanced Acceleration Structure}
+\subsection{O3: Rough plastic}
 
-\section{*Phase X.3: Advanced Materials}
+I added the \texttt{roughplastic} material to the BSDF factory. The
+constructor reads the index \texttt{eta} and the two Beckmann
+roughness values. The material looks up its base texture by the
+\texttt{texture\_name} field during scene setup. It adds a
+rough dielectric highlight to a colored diffuse base, consistent
+with the layered interpretation of rough plastic \cite{mitsuba-plastic}.
 
-\section{*Phase X.4: Volume Rendering}
+The highlight uses the same microfacet geometry as
+Equation~\eqref{eq:microfacet}. I use the scalar dielectric Fresnel term
+at \texttt{Dot(wiLocal, wh)} for that layer. For the base I use a
+single-reflection approximation with two interface crossings:
+\begin{equation}
+f_{\mathrm{base}}=
+\frac{\boldsymbol\rho}{\pi}
+\frac{(1-F_{\mathrm{in}})(1-F_{\mathrm{out}})}{\eta^2}.
+\label{eq:plastic-base}
+\end{equation}
+$\boldsymbol\rho$ is the value of \texttt{baseColorTexture} at the
+intersection. \texttt{FIn} and \texttt{FOut} are Fresnel values evaluated
+from the two air-side directions using \texttt{wiLocal.z} and
+\texttt{woLocal.z}. Their complements approximate the fractions that
+cross the coating. The factor $1/\eta^2$ converts the exiting radiance
+to air. I add the highlight and this RGB base term in \texttt{evaluate()}.
+With $\eta=1$, the model reduces to the Lambertian base.
 
-\vfill
-\section{Contributors}
-\begin{itemize}
-  \item Ruihao Wang
-  \item Hongtu Xu
-  \item Zhanrui Zhang
-  \item Zike Xu
-  \item Wenchao Li
-\end{itemize}
+To sample the combined material, I select the microfacet proposal with
+\texttt{pSpecular}$=0.5$ and use a cosine hemisphere proposal otherwise.
+Both proposals can generate the same final direction. The returned
+density accounts for both:
+\begin{equation}
+\begin{aligned}
+p_{\mathrm{mix}}={}&q\,p_{\mathrm{spec}}+
+(1-q)\,p_{\mathrm{diff}},\\
+q={}&0.5,\qquad p_{\mathrm{diff}}=(\mathbf n_s\cdot\omega_i)/\pi .
+\end{aligned}
+\label{eq:plastic-pdf}
+\end{equation}
+The selected proposal supplies \texttt{wi}. The optional PDF output
+stores $p_{\mathrm{mix}}$, and \texttt{sample()} returns the full
+material BRDF from \texttt{evaluate()}. The proposal probability changes
+how the integrator samples directions. The material's reflected energy
+is set by its BRDF.
 
+\paragraph{Build checks.}
+The Debug build passed all seven tests in the \texttt{Math} suite,
+including \texttt{UniformSampleSphere}. The integration test
+\texttt{TwoSpheres} also passed. It expects a mean of
+$0.27657896\pm0.002$ in each channel.
+
+\twocolumn[{
+\section{Results}
+\begin{minipage}{\textwidth}
+  \captionsetup{type=figure}
+  \centering
+  \subfigure[Diffuse, depth 1]{%
+    \includegraphics[width=0.29\textwidth]{figures/cornell-depth1.png}}%
+  \hfill
+  \subfigure[Diffuse, depth 12]{%
+    \includegraphics[width=0.29\textwidth]{figures/cornell-diffuse.png}}%
+  \hfill
+  \subfigure[Glass, depth 12]{%
+    \includegraphics[width=0.29\textwidth]{figures/cornell-glass.png}}
+  \caption{Cornell box renders at $512\times512$ pixels and 128 spp.
+  Panels (a) and (b) use the same diffuse scene and differ only in
+  \texttt{max\_depth}. Panel (c) shows the separate Fresnel glass scene.}
+  \label{fig:cornell}
+\end{minipage}
+\par\medskip
+\begin{minipage}{\textwidth}
+  \captionsetup{type=figure}
+  \centering
+  \includegraphics[width=0.56\textwidth]{figures/veach.png}
+  \caption{Veach rough conductor comparison at $960\times540$ pixels,
+  512 spp, and depth 12. Top to bottom, $\alpha_x=\alpha_y$ is
+  $0.01$, $0.05$, $0.10$, and $0.25$. The Release run took
+  114 s with 24 OpenMP threads.}
+  \label{fig:veach}
+\end{minipage}
+\par\medskip
+}]
+
+\subsection{Required scenes and tests}
+
+\paragraph{Indirect illumination.}
+I rendered \texttt{cbox.json} at depths 1 and 12 with the camera,
+materials, lighting, and sample count fixed. At depth 1, shading
+uses the direct estimate at the first surface hit. At depth 12,
+indirect light brightens the shadowed block faces. Red and green
+light from the walls is visible on nearby surfaces in
+Figure~\ref{fig:cornell}(b).
+
+\medskip
+\noindent
+\begin{tabular}{@{}lccc@{}}
+\hline
+Diffuse Cornell box & Mean R & Mean G & Mean B \\
+\hline
+Depth 1, measured  & 0.19585 & 0.13258 & 0.05232 \\
+Depth 12, measured & 0.27940 & 0.17337 & 0.06277 \\
+Reference          & 0.27934 & 0.17336 & 0.06276 \\
+Depth 12 abs. diff. & 0.00006 & 0.00001 & 0.00001 \\
+\hline
+\end{tabular}
+\par\medskip
+
+The means use linear EXR values from \texttt{exrtools -a}. The HW4
+implementation guide (Section 8.1) records the $512\times512$, 128 spp
+reference. The last row compares it with depth 12 at the displayed precision.
+
+\newpage
+\paragraph{Glass exit and total internal reflection.}
+I called \texttt{Glass::sample()} from the glass side with
+$\eta=1.5$ and a fixed sampler value of $0.99$. The critical angle is
+$\arcsin(1/1.5)\approx41.81^\circ$. The measured branch and probability
+were as follows:
+
+\medskip
+\noindent
+\begin{tabular}{@{}lccc@{}}
+\hline
+Incidence & Event & Probability & $\omega_i\cdot\mathbf n_{\rm out}$ \\
+\hline
+$30^\circ$ & Transmission & 0.944810 & $+0.661438$ \\
+$60^\circ$ & Reflection   & 1.000000 & $-0.500000$ \\
+\hline
+\end{tabular}
+\par\medskip
+
+At $60^\circ$, the ray stays inside the glass and the sampler makes
+zero random draws. Figure~\ref{fig:cornell}(c) shows the reflected
+ceiling light and a transmitted light patch on the floor.
+
+\subsection{O1: Roughness in the Veach scene}
+
+In the \texttt{legacy} render of \texttt{veach.json}, the top
+strip preserves the emitter shapes and shows speckling in the
+narrow highlights. The lower strips spread the highlights over
+larger areas (Figure~\ref{fig:veach}).
+
+\twocolumn[{
+\subsection{O3: Separating roughness and base color}
+\begin{minipage}{\textwidth}
+  \captionsetup{type=figure}
+  \centering
+  \subfigure[Red base, $\alpha=0.06$]{%
+    \includegraphics[width=0.30\textwidth]{figures/plastic-red-006.png}}%
+  \hfill
+  \subfigure[Red base, $\alpha=0.30$]{%
+    \includegraphics[width=0.30\textwidth]{figures/plastic-red-030.png}}%
+  \hfill
+  \subfigure[Teal base, $\alpha=0.30$]{%
+    \includegraphics[width=0.30\textwidth]{figures/plastic-teal-030.png}}
+  \caption{Rough plastic with the same Cornell box, sphere, camera, and
+  off-camera fill light in all three panels. All renders use
+  $512\times512$ pixels, 128 spp, depth 12, and $\eta=1.5$.}
+  \label{fig:plastic}
+\end{minipage}
+\par\medskip
+}]
+
+I replaced the glass material in \texttt{cbox\_glass.json} with rough
+plastic for this experiment. I used a common spherical fill emitter at
+$(1.15,1.65,2.38)$ with radius $0.25$ and RGB radiance $(80,80,80)$, so
+the front of the sphere has enough light to show its base color.
+
+Panels (a) and (b) in Figure~\ref{fig:plastic} use the same red texture
+with RGB value $(0.72,0.12,0.08)$. Increasing both Beckmann parameters
+from $0.06$ to $0.30$ spreads the small, bright spot on the upper-right
+of the sphere into a wider highlight. Panels (b) and (c) keep the
+roughness at $0.30$ and change the base color to $(0.06,0.52,0.59)$.
+The sphere body turns teal, with a similarly broad highlight. This
+pair checks that the base texture affects the diffuse contribution
+while the common coating settings control the specular lobe.
+
+\paragraph{Reproducing Figure 3.}
+The scene \path{data/o3-cbox-front-fill.json} defines the camera, geometry,
+and both lights. It references the Cornell box models relative to the scene
+directory. The default material gives panel (a). For panels (b) and (c),
+the renderer's \texttt{--override} option changes the roughness and,
+for panel (c), the base texture. The three commands are listed in
+\path{docs/O3-reproduction.md}.
+
+All report images use zero exposure and the same display transform
+$x/(1+x)$ followed by sRGB encoding.
+
+\newpage
+\begin{thebibliography}{3}
+\bibitem{pbrt3-microfacet}
+Matt Pharr, Wenzel Jakob, and Greg Humphreys. 2016.
+\newblock \emph{Physically Based Rendering: From Theory to Implementation},
+  3rd ed. Section 8.4.
+\newblock \href{https://www.pbr-book.org/3ed-2018/Reflection_Models/Microfacet_Models}
+  {Microfacet Models}.
+
+\bibitem{pbrt4-dielectric}
+Matt Pharr, Wenzel Jakob, and Greg Humphreys. 2023.
+\newblock \emph{Physically Based Rendering: From Theory to Implementation},
+  4th ed. Section 9.5.
+\newblock \href{https://pbr-book.org/4ed/Reflection_Models/Dielectric_BSDF}
+  {Dielectric BSDF}.
+
+\bibitem{mitsuba-plastic}
+Mitsuba 3 documentation.
+\newblock \href{https://mitsuba.readthedocs.io/en/stable/src/generated/plugins_bsdfs.html#rough-plastic-material-roughplastic}
+  {Rough plastic material}.
+\end{thebibliography}
 \end{document}
